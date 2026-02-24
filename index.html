@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feedback Service</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, textarea, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        button { background: #007bff; color: white; padding: 12px 30px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #6c757d; cursor: not-allowed; }
+        .feedback-list { margin-top: 30px; }
+        .feedback-item { border: 1px solid #eee; padding: 15px; margin-bottom: 10px; border-radius: 4px; background: #f9f9f9; }
+        .error, .success { padding: 10px; margin: 10px 0; border-radius: 4px; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .loading { display: none; }
+    </style>
+</head>
+<body>
+    <h1>📝 Feedback Service</h1>
+    
+    <form id="feedbackForm">
+        <div class="form-group">
+            <label for="userEmail">Email:</label>
+            <input type="email" id="userEmail" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="rating">Rating (1-5):</label>
+            <select id="rating" required>
+                <option value="">Select rating</option>
+                <option value="1">⭐ 1</option>
+                <option value="2">⭐⭐ 2</option>
+                <option value="3">⭐⭐⭐ 3</option>
+                <option value="4">⭐⭐⭐⭐ 4</option>
+                <option value="5">⭐⭐⭐⭐⭐ 5</option>
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label for="comments">Comments:</label>
+            <textarea id="comments" rows="4" placeholder="What do you think?"></textarea>
+        </div>
+        
+        <button type="submit" id="submitBtn">Submit Feedback</button>
+    </form>
+
+    <div id="message"></div>
+
+    <div class="feedback-list">
+        <h3>Recent Feedback:</h3>
+        <button onclick="loadFeedback()">Refresh List</button>
+        <div id="feedbackList">Click refresh to see feedback...</div>
+    </div>
+
+    <script>
+        // REPLACE WITH YOUR ACTUAL API GATEWAY URL
+        const API_BASE = 'https://09efuoye8b.execute-api.ap-south-1.amazonaws.com/prod';
+        
+        document.getElementById('feedbackForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const submitBtn = document.getElementById('submitBtn');
+            const messageDiv = document.getElementById('message');
+            
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+            messageDiv.innerHTML = '';
+            
+            try {
+                const formData = {
+                    userEmail: document.getElementById('userEmail').value,
+                    rating: parseInt(document.getElementById('rating').value),
+                    comments: document.getElementById('comments').value
+                };
+                
+                const response = await fetch(`${API_BASE}/feedback`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    messageDiv.innerHTML = `<div class="success">✅ Feedback submitted! ID: ${result.feedbackId}</div>`;
+                    document.getElementById('feedbackForm').reset();
+                    loadFeedback(); // Auto refresh list
+                } else {
+                    messageDiv.innerHTML = `<div class="error">❌ Error: ${result.error || 'Something went wrong'}</div>`;
+                }
+            } catch (error) {
+                messageDiv.innerHTML = `<div class="error">❌ Network error: ${error.message}</div>`;
+            }
+            
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Submit Feedback';
+        });
+        
+        async function loadFeedback() {
+            try {
+                const response = await fetch(`${API_BASE}/feedback`);
+                const feedbacks = await response.json();
+                
+                let html = '';
+                if (feedbacks.length === 0) {
+                    html = '<p>No feedback yet.</p>';
+                } else {
+                    feedbacks.forEach(fb => {
+                        html += `
+                            <div class="feedback-item">
+                                <strong>${fb.userEmail}</strong> 
+                                <span style="color: #007bff;">⭐${'★'.repeat(fb.rating-1)}</span>
+                                <br><small>${fb.createdAt}</small>
+                                <p>${fb.comments || 'No comments'}</p>
+                            </div>
+                        `;
+                    });
+                }
+                document.getElementById('feedbackList').innerHTML = html;
+            } catch (error) {
+                document.getElementById('feedbackList').innerHTML = '<p>Error loading feedback.</p>';
+            }
+        }
+        
+        // Load feedback on page load
+        window.onload = loadFeedback;
+    </script>
+</body>
+</html>
